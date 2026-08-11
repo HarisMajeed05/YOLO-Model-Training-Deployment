@@ -20,6 +20,11 @@ CPU if it isn't.
   Stopping training early prints the exact command to continue from the last
   completed epoch, same optimizer state, not starting over.
 
+## Dataset Used
+
+**Candy Dataset:** https://www.kaggle.com/datasets/ruopengan/candy-brands-for-object-detection
+**Coin Dataset:** https://s3.us-west-1.amazonaws.com/evanjuras.com/resources/YOLO_coin_data_12DEC30.zip
+
 ## Project structure
 
 ```
