@@ -23,6 +23,7 @@ CPU if it isn't.
 ## Dataset Used
 
 **Candy Dataset:** https://www.kaggle.com/datasets/ruopengan/candy-brands-for-object-detection
+
 **Coin Dataset:** https://s3.us-west-1.amazonaws.com/evanjuras.com/resources/YOLO_coin_data_12DEC30.zip
 
 ## Project structure
