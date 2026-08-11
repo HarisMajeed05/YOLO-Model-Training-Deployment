@@ -1,0 +1,25 @@
+# Copy this file to data.yaml in your project root and update the "path"
+# below to the absolute path of your data/ folder (created by
+# scripts/train_val_split.py).
+#
+# This is pre-filled for the Coin Detection Dataset (penny, nickel, dime,
+# quarter). If you use a different dataset, update nc and names to match
+# your own classes.txt, in the same order.
+
+path: C:\Users\haris\Downloads\MLB\Projects\YOLO-Model-Training-Deployment\data_candy
+train: train\images
+val: val\images
+
+nc: 9
+names:
+  [
+    "100_Grand",
+    "3_Musketeers",
+    "Baby_Ruth",
+    "Butterfingers",
+    "Crunch",
+    "Midnight_Milky_Way",
+    "Milky_Way",
+    "Snickers",
+    "Twix",
+  ]

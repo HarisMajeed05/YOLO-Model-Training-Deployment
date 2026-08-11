@@ -1,0 +1,33 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# The raw dataset images stay out of git entirely, not weights, this is
+# specifically the train/val image folders created by train_val_split.py.
+# If you also want the dataset itself in the repo, track it through Git LFS
+# the same way *.pt is (see .gitattributes), don't just delete this line,
+# since a few hundred raw JPEGs pushed as regular git objects will make
+# every future clone slow.
+
+# Editor / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Note: runs/ and *.pt are intentionally NOT ignored here. Checkpoint and
+# weight files (*.pt) are tracked through Git LFS instead, see .gitattributes.
+
+data_candy/
+data_coin/
+
+
+node_modules/
+runs_candy/detect/train/weights/epoch*.pt
+runs_candy/detect/train/weights/last.pt
+runs_coin/detect/train/weights/epoch*.pt
+runs_coin/detect/train/weights/last.pt
+
+*.mp4
