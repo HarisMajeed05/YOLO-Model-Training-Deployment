@@ -1,43 +1,33 @@
-# YOLO Model Tutorial, Training and Deployment
+# YOLO Model Training and Deployment
 
-Train a custom YOLO11 object detection model and deploy it on an image,
-video, or webcam feed. Built around the Coin Detection Dataset (penny,
-nickel, dime, quarter), works the same for any other labeled dataset.
+Train a custom YOLO11 object detector and run it on images, video or a webcam. The examples use the Coin Detection dataset (penny, nickel, dime, quarter) and the Candy Brands dataset, and the same steps work for any labeled dataset.
 
-Runs on CPU by default, no GPU required. A single `--gpu` flag switches to
-GPU training or inference when one is available, with a clean fallback to
-CPU if it isn't.
+It runs on CPU by default. Add `--gpu` to use a GPU. If no GPU is found it falls back to CPU.
 
-## What makes this different from a bare `yolo detect train` command
+## What it adds to a plain `yolo detect train`
 
-- **CPU by default, GPU on request.** No separate CPU/GPU setup paths to
-  maintain, one environment, one flag.
-- **Crash resistant checkpointing.** Saves numbered checkpoints periodically
-  during training (`--checkpoint-interval`), not just at the very end, so a
-  crash or power loss partway through a long run doesn't cost you the whole
-  thing.
-- **Safe to stop with Ctrl+C, and resume exactly where you left off.**
-  Stopping training early prints the exact command to continue from the last
-  completed epoch, same optimizer state, not starting over.
+- One environment and one flag for CPU or GPU
+- Numbered checkpoints during training (`--checkpoint-interval`), so a crash does not lose the whole run
+- Ctrl+C safe. Stopping early prints the command to continue from the last completed epoch.
 
-## Dataset Used
+## Datasets
 
-**Candy Dataset:** https://www.kaggle.com/datasets/ruopengan/candy-brands-for-object-detection
-
-**Coin Dataset:** https://s3.us-west-1.amazonaws.com/evanjuras.com/resources/YOLO_coin_data_12DEC30.zip
+- Coin dataset: https://s3.us-west-1.amazonaws.com/evanjuras.com/resources/YOLO_coin_data_12DEC30.zip
+- Candy dataset: https://www.kaggle.com/datasets/ruopengan/candy-brands-for-object-detection
 
 ## Project structure
 
 ```
-yolo-tutorial/
-├── scripts/
-│   ├── train_val_split.py   splits a labeled dataset into train/val folders
-│   ├── train.py               training, with CPU/GPU toggle and checkpointing
-│   └── detect.py               inference: image, folder, video, or webcam
-├── data.yaml          dataset config template, pre-filled for coins
-├── environment.yml
-├── requirements.txt
-└── .gitignore
+scripts/
+  train_val_split.py   split a labeled dataset into train and val
+  train.py             training with CPU/GPU switch and checkpoints
+  detect.py            run on image, folder, video or webcam
+  test_folder_to_video.py
+convert_to_yolo.py     convert the Candy dataset CSV labels to YOLO format
+data_coin.yaml         dataset config for the coin dataset
+data_candy.yaml        dataset config for the candy dataset
+environment.yml
+requirements.txt
 ```
 
 ## 1. Setup
@@ -47,97 +37,56 @@ conda env create -f environment.yml
 conda activate yolo11-env
 ```
 
-This installs the CPU build of PyTorch by default, which is what you want
-given no GPU is available right now.
-
-**If you get a GPU later**, upgrade the same environment in place, no need
-to recreate it:
+This installs the CPU build of PyTorch. To use a GPU later, upgrade in place:
 
 ```bash
-conda activate yolo11-env
 pip install --upgrade torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
 ```
 
-Check the PyTorch install page (pytorch.org/get-started/locally) for the
-current command if you're on a newer CUDA version.
-
-Verify GPU is actually detected once installed:
+Check [pytorch.org](https://pytorch.org/get-started/locally) for the right command if you use a different CUDA version. To check that the GPU is detected:
 
 ```bash
-python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'no GPU found')"
+python -c "import torch; print(torch.cuda.is_available())"
 ```
 
 ## 2. Prepare the dataset
 
-Using the Coin Detection Dataset (or any dataset with the same `images/` +
-`labels/` layout):
+For the coin dataset (or any dataset with `images/` and `labels/` folders):
 
 ```bash
 python scripts/train_val_split.py --datapath "C:\path\to\coin_dataset" --train-pct 0.8
 ```
 
-This creates:
+This creates `data/train` and `data/val`, each with `images/` and `labels/`.
 
-```
-data/
-├── train/
-│   ├── images/
-│   └── labels/
-└── val/
-    ├── images/
-    └── labels/
-```
+For the candy dataset, first run `convert_to_yolo.py` to turn the Kaggle CSV annotations into YOLO labels, then run `train_val_split.py`.
 
-Then copy `data.yaml.example` to `data.yaml` in the project root and update
-the `path:` line to point at your `data/` folder's absolute path. It's
-already filled in with the four coin classes (penny, nickel, dime, quarter),
-matching the order in the Coin Detection Dataset's `classes.txt`. If you use
-a different dataset, update `nc` and `names` to match.
+Open `data_coin.yaml` (or `data_candy.yaml`) and set `path:` to the absolute path of your data folder. If you use another dataset, change `nc` and `names` to match your classes.
 
 ## 3. Train
 
-**CPU (default), fresh run:**
-
 ```bash
-python scripts/train.py --data data.yaml --model yolo11s.pt --epochs 60
+# CPU
+python scripts/train.py --data data_coin.yaml --model yolo11s.pt --epochs 60
+
+# GPU
+python scripts/train.py --data data_coin.yaml --model yolo11s.pt --epochs 60 --gpu
 ```
 
-**GPU, fresh run:**
+To stop, press Ctrl+C. The script prints the exact resume command, which looks like this:
 
 ```bash
-python scripts/train.py --data data.yaml --model yolo11s.pt --epochs 60 --gpu
+python scripts/train.py --data data_coin.yaml --resume --project runs/detect --name train --epochs 60
 ```
 
-If `--gpu` is given but no CUDA-capable GPU is found, it prints a warning
-and trains on CPU instead rather than crashing, so the exact same command
-works on either machine.
+Checkpoints:
 
-**Stop early any time with Ctrl+C.** The script prints the exact resume
-command before exiting:
+- `last.pt` and `best.pt` are saved by Ultralytics after every epoch and are never deleted.
+- The script also saves numbered snapshots such as `epoch5.pt` and `epoch10.pt` every 5 epochs by default.
+- Only the latest 3 snapshots are kept (`--keep-checkpoints`).
+- If you press Ctrl+C, the unfinished epoch is lost. Training resumes from the end of the last completed epoch.
 
-```bash
-python scripts/train.py --data data.yaml --resume --project runs/detect --name train --epochs 60
-```
-
-**Checkpoint behavior, worth understanding precisely:** `last.pt` and
-`best.pt` are saved automatically at the end of every epoch by Ultralytics
-itself, these are never deleted. On top of that, this script also saves
-numbered snapshots (`epoch5.pt`, `epoch10.pt`, etc, controlled by
-`--checkpoint-interval`, default every 5 epochs) as extra crash insurance.
-Only the most recent `--keep-checkpoints` of these (default 3) are kept,
-older ones are deleted automatically as new ones are saved, so a long
-training run doesn't quietly fill up your disk with dozens of snapshots you
-don't need. If you press Ctrl+C, the partial epoch in progress is not saved,
-only fully completed epochs are, since there's no safe way to checkpoint
-mid-batch without corrupting the optimizer state. Training resumes from the
-end of the last complete epoch, not from the exact instant you pressed
-Ctrl+C.
-
-On CPU, training is genuinely slow, expect roughly 10 to 30x longer per
-epoch than an equivalent GPU run depending on your CPU and image count. For
-the Coin Detection Dataset specifically (750 images), start with
-`yolo11n.pt` (the smallest model) on CPU to get a feel for timing before
-committing to a longer run.
+On CPU, training is much slower than on GPU. For the coin dataset (750 images), try `yolo11n.pt` first to see how long it takes.
 
 ## 4. Run the trained model
 
@@ -146,41 +95,28 @@ committing to a longer run.
 python scripts/detect.py --model runs/detect/train/weights/best.pt --source usb0
 
 # Image
-python scripts/detect.py --model runs/detect/train/weights/best.pt --source "C:\Users\haris\OneDrive\Desktop\Projects\YOLO-Model-Training-Deployment\data\val\images\IMG_3390.JPG.jpg"
+python scripts/detect.py --model runs/detect/train/weights/best.pt --source path/to/image.jpg
 
 # Folder of images
 python scripts/detect.py --model runs/detect/train/weights/best.pt --source data/val/images/
 
-# Video file
+# Video
 python scripts/detect.py --model runs/detect/train/weights/best.pt --source test_vid.mp4
 
-# GPU inference
+# GPU
 python scripts/detect.py --model runs/detect/train/weights/best.pt --source usb0 --gpu
 ```
 
-Press `q` to quit. The overlay shows FPS, object count, and a label with
-class name and confidence on every detected box, matching the reference
-article's output.
+Press `q` to quit. The overlay shows FPS, the object count, and the class name and confidence on each box.
 
 ## Troubleshooting
 
-**Training seems stuck or extremely slow on CPU**: this is expected, not
-broken. Check the terminal is actually printing epoch progress lines, if it
-is, it's working, just slow. Lower `--imgsz` to 480 or use `yolo11n.pt`
-instead of `yolo11s.pt` to speed it up.
+**Training looks stuck on CPU.** CPU training is slow. If epoch lines are still printing, it is working. Lower `--imgsz` to 480 or use `yolo11n.pt` to speed it up.
 
-**`--resume` says no checkpoint found**: `--project` and `--name` must
-match the run you're trying to resume exactly, they default to
-`runs/detect` and `train`, but if you customized them on the original run,
-pass the same values when resuming.
+**`--resume` says no checkpoint was found.** `--project` and `--name` must match the original run. The defaults are `runs/detect` and `train`.
 
-**mAP50 stays below 0.60 after training**: usually means something is wrong
-with the dataset itself, mislabeled boxes, missing labels, or inconsistent
-class assignment, rather than a training parameter problem. Review a sample
-of your labeled images before training longer.
+**mAP50 stays below 0.60.** Check the dataset first for wrong boxes, missing labels or inconsistent classes.
 
 ## Credit
 
-Structure and workflow adapted from Evan Juras / EJ Technology Consultants'
-"How to Train YOLO11 Object Detection Models Locally with NVIDIA" guide,
-with CPU-first defaults, checkpointing, and Ctrl+C safe resume added on top.
+The structure and workflow are adapted from Evan Juras (EJ Technology Consultants), "How to Train YOLO11 Object Detection Models Locally with NVIDIA". This version adds CPU defaults, checkpointing and Ctrl+C safe resume.
